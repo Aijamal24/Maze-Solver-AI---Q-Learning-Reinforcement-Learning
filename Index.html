@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maze Solver AI - Q-Learning Reinforcement Learning</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .content {
+            display: flex;
+            flex-wrap: wrap;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        .game-area {
+            flex: 2;
+            min-width: 500px;
+        }
+
+        .info-area {
+            flex: 1;
+            min-width: 300px;
+        }
+
+        canvas {
+            border: 2px solid #333;
+            border-radius: 10px;
+            background: white;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .stats {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .stats h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .stat-label {
+            font-weight: bold;
+            color: #495057;
+        }
+
+        .stat-value {
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .explanation {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+
+        .explanation h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .formula {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 14px;
+            text-align: center;
+            margin: 15px 0;
+            border: 1px solid #dee2e6;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e9ecef;
+            border-radius: 15px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .graph-container {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .graph-container h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .training-status {
+            animation: pulse 1s infinite;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🧠 Maze Solver AI</h1>
+            <p>Обучение агента прохождению лабиринта с помощью Q-Learning</p>
+        </div>
+        
+        <div class="content">
+            <div class="game-area">
+                <canvas id="mazeCanvas" width="400" height="400"></canvas>
+                <div class="controls">
+                    <button id="trainBtn">🚀 Начать обучение</button>
+                    <button id="testBtn">🎮 Тестировать</button>
+                    <button id="resetBtn">🔄 Сброс</button>
+                    <button id="stopBtn">⏹️ Остановить</button>
+                </div>
+                <div class="progress-bar" id="progressBar">
+                    <div class="progress-fill" id="progressFill">0%</div>
+                </div>
+            </div>
+            
+            <div class="info-area">
+                <div class="stats">
+                    <h3>📊 Статистика</h3>
+                    <div class="stat-item">
+                        <span class="stat-label">Эпизод:</span>
+                        <span class="stat-value" id="episode">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Шаги:</span>
+                        <span class="stat-value" id="steps">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Награда:</span>
+                        <span class="stat-value" id="reward">0</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Epsilon (ε):</span>
+                        <span class="stat-value" id="epsilon">1.00</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Успешность:</span>
+                        <span class="stat-value" id="successRate">0%</span>
+                    </div>
+                </div>
+                
+                <div class="explanation">
+                    <h3>🧠 Как работает Q-Learning?</h3>
+                    <div class="formula">
+                        <strong>Q(s,a) = Q(s,a) + α[r + γ·max(Q(s',a')) - Q(s,a)]</strong>
+                    </div>
+                    <ul style="margin-left: 20px; line-height: 1.6;">
+                        <li>🎯 <strong>α</strong> - скорость обучения (0.1)</li>
+                        <li>💎 <strong>γ</strong> - дисконт фактор (0.95)</li>
+                        <li>🔍 <strong>ε</strong> - исследование (1.0 → 0.01)</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <div class="graph-container">
+            <h3>📈 График обучения</h3>
+            <canvas id="trainingChart" width="800" height="300"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('mazeCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let mazeSize = 8;
+        let cellSize = canvas.width / mazeSize;
+        
+        let maze = [];
+        let start = [1, 1];
+        let goal = [mazeSize - 2, mazeSize - 2];
+        let agentPos = [...start];
+        
+        let qTable = [];
+        let learningRate = 0.1;
+        let discountFactor = 0.95;
+        let epsilon = 1.0;
+        let epsilonMin = 0.01;
+        let epsilonDecay = 0.995;
+        
+        let episode = 0;
+        let totalReward = 0;
+        let steps = 0;
+        let successfulEpisodes = 0;
+        let isTraining = false;
+        let isTesting = false;
+        let trainingInterval = null;
+        
+        // Данные для графика
+        let rewardsHistory = [];
+        let successHistory = [];
+        let epsilonHistory = [];
+        
+        const actions = {
+            0: [-1, 0],
+            1: [1, 0],
+            2: [0, -1],
+            3: [0, 1]
+        };
+        
+        const REWARD_GOAL = 100;
+        const REWARD_STEP = -1;
+        const REWARD_WALL = -10;
+        
+        // Инициализация графика
+        const chartCtx = document.getElementById('trainingChart').getContext('2d');
+        let chart = new Chart(chartCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: 'Награда',
+                        data: [],
+                        borderColor: 'rgb(75, 192, 192)',
+                        backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                        tension: 0.1,
+                        yAxisID: 'y'
+                    },
+                    {
+                        label: 'Успешность',
+                        data: [],
+                        borderColor: 'rgb(255, 99, 132)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        tension: 0.1,
+                        yAxisID: 'y1'
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                interaction: {
+                    mode: 'index',
+                    intersect: false,
+                },
+                plugins: {
+                    title: {
+                        display: true,
+                        text: 'Процесс обучения агента'
+                    }
+                },
+                scales: {
+                    y: {
+                        title: {
+                            display: true,
+                            text: 'Награда'
+                        }
+                    },
+                    y1: {
+                        position: 'right',
+                        title: {
+                            display: true,
+                            text: 'Успешность (%)'
+                        },
+                        min: 0,
+                        max: 100
+                    }
+                }
+            }
+        });
+        
+        function init() {
+            generateMaze();
+            initQTable();
+            drawMaze();
+            updateStats();
+        }
+        
+        function generateMaze() {
+            maze = Array(mazeSize).fill().map(() => Array(mazeSize).fill(0));
+            
+            for (let i = 0; i < mazeSize; i++) {
+                maze[0][i] = 1;
+                maze[mazeSize-1][i] = 1;
+                maze[i][0] = 1;
+                maze[i][mazeSize-1] = 1;
+            }
+            
+            for (let i = 0; i < mazeSize * 1.2; i++) {
+                let x = Math.floor(Math.random() * (mazeSize - 2)) + 1;
+                let y = Math.floor(Math.random() * (mazeSize - 2)) + 1;
+                if (maze[x][y] === 0 && !(x === start[0] && y === start[1]) && !(x === goal[0] && y === goal[1])) {
+                    maze[x][y] = 1;
+                }
+            }
+            
+            ensurePath();
+            maze[start[0]][start[1]] = 2;
+            maze[goal[0]][goal[1]] = 3;
+        }
+        
+        function ensurePath() {
+            let y = start[0], x = start[1];
+            while (y !== goal[0] || x !== goal[1]) {
+                if (y < goal[0]) y++;
+                else if (x < goal[1]) x++;
+                maze[y][x] = 0;
+            }
+        }
+        
+        function initQTable() {
+            qTable = Array(mazeSize).fill().map(() => 
+                Array(mazeSize).fill().map(() => 
+                    Array(4).fill(0)
+                )
+            );
+        }
+        
+        function chooseAction(state, training) {
+            if (training && Math.random() < epsilon) {
+                return Math.floor(Math.random() * 4);
+            }
+            let y = state[0], x = state[1];
+            return qTable[y][x].indexOf(Math.max(...qTable[y][x]));
+        }
+        
+        function step(action, training) {
+            let newY = agentPos[0] + actions[action][0];
+            let newX = agentPos[1] + actions[action][1];
+            
+            if (newY < 0 || newY >= mazeSize || newX < 0 || newX >= mazeSize || maze[newY][newX] === 1) {
+                return [agentPos, REWARD_WALL, false];
+            }
+            
+            agentPos = [newY, newX];
+            steps++;
+            
+            if (agentPos[0] === goal[0] && agentPos[1] === goal[1]) {
+                return [agentPos, REWARD_GOAL, true];
+            }
+            
+            return [agentPos, REWARD_STEP, false];
+        }
+        
+        function updateQValue(state, action, reward, nextState, done) {
+            let y = state[0], x = state[1];
+            let nextY = nextState[0], nextX = nextState[1];
+            
+            let currentQ = qTable[y][x][action];
+            let maxNextQ = Math.max(...qTable[nextY][nextX]);
+            let target = reward + (done ? 0 : discountFactor * maxNextQ);
+            
+            qTable[y][x][action] = currentQ + learningRate * (target - currentQ);
+        }
+        
+        function resetEpisode() {
+            agentPos = [...start];
+            steps = 0;
+            totalReward = 0;
+            drawMaze();
+            updateStats();
+        }
+        
+        async function trainingStep() {
+            if (!isTraining) return;
+            
+            let state = [...agentPos];
+            let action = chooseAction(state, true);
+            let [nextState, reward, done] = step(action, true);
+            
+            updateQValue(state, action, reward, nextState, done);
+            
+            agentPos = [...nextState];
+            totalReward += reward;
+            
+            drawMaze();
+            updateStats();
+            
+            if (done) {
+                episode++;
+                let isSuccess = (agentPos[0] === goal[0] && agentPos[1] === goal[1]);
+                if (isSuccess) successfulEpisodes++;
+                
+                // Сохраняем данные для графика
+                rewardsHistory.push(totalReward);
+                successHistory.push(isSuccess ? 1 : 0);
+                epsilonHistory.push(epsilon);
+                
+                updateChart();
+                
+                updateEpsilon();
+                resetEpisode();
+                
+                if (episode >= 500) {
+                    stopTraining();
+                    updateStats();
+                    alert('Обучение завершено! Агент научился проходить лабиринт!');
+                }
+            }
+        }
+        
+        function updateChart() {
+            const windowSize = 20;
+            let smoothedRewards = [];
+            let smoothedSuccess = [];
+            
+            for (let i = 0; i < rewardsHistory.length; i++) {
+                let start = Math.max(0, i - windowSize);
+                let rewardSlice = rewardsHistory.slice(start, i + 1);
+                let successSlice = successHistory.slice(start, i + 1);
+                
+                let avgReward = rewardSlice.reduce((a, b) => a + b, 0) / rewardSlice.length;
+                let avgSuccess = successSlice.reduce((a, b) => a + b, 0) / successSlice.length * 100;
+                
+                smoothedRewards.push(avgReward);
+                smoothedSuccess.push(avgSuccess);
+            }
+            
+            chart.data.labels = Array.from({length: smoothedRewards.length}, (_, i) => i);
+            chart.data.datasets[0].data = smoothedRewards;
+            chart.data.datasets[1].data = smoothedSuccess;
+            chart.update();
+        }
+        
+        function updateEpsilon() {
+            epsilon = Math.max(epsilonMin, epsilon * epsilonDecay);
+            document.getElementById('epsilon').innerText = epsilon.toFixed(3);
+            document.getElementById('progressFill').style.width = `${(episode / 500) * 100}%`;
+            document.getElementById('progressFill').innerText = `${Math.round((episode / 500) * 100)}%`;
+        }
+        
+        async function testStep() {
+            if (!isTesting) return;
+            
+            let state = [...agentPos];
+            let action = chooseAction(state, false);
+            let [nextState, reward, done] = step(action, false);
+            
+            agentPos = [...nextState];
+            totalReward += reward;
+            
+            drawMaze();
+            updateStats();
+            
+            if (done) {
+                await delay(1000);
+                resetEpisode();
+                if (isTesting) {
+                    setTimeout(testStep, 100);
+                }
+            } else {
+                if (isTesting) {
+                    setTimeout(testStep, 200);
+                }
+            }
+        }
+        
+        function delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+        
+        function startTraining() {
+            if (trainingInterval) clearInterval(trainingInterval);
+            isTraining = true;
+            isTesting = false;
+            episode = 0;
+            successfulEpisodes = 0;
+            rewardsHistory = [];
+            successHistory = [];
+            epsilonHistory = [];
+            epsilon = 1.0;
+            initQTable();
+            resetEpisode();
+            chart.data.labels = [];
+            chart.data.datasets[0].data = [];
+            chart.data.datasets[1].data = [];
+            chart.update();
+            
+            trainingInterval = setInterval(() => {
+                if (isTraining) trainingStep();
+            }, 10);
+            
+            document.getElementById('trainBtn').disabled = true;
+            document.getElementById('testBtn').disabled = false;
+        }
+        
+        function stopTraining() {
+            isTraining = false;
+            isTesting = false;
+            if (trainingInterval) {
+                clearInterval(trainingInterval);
+                trainingInterval = null;
+            }
+            document.getElementById('trainBtn').disabled = false;
+            document.getElementById('testBtn').disabled = false;
+        }
+        
+        function startTest() {
+            stopTraining();
+            isTesting = true;
+            resetEpisode();
+            testStep();
+            document.getElementById('testBtn').disabled = true;
+            document.getElementById('trainBtn').disabled = false;
+        }
+        
+        function updateStats() {
+            document.getElementById('episode').innerText = episode;
+            document.getElementById('steps').innerText = steps;
+            document.getElementById('reward').innerText = totalReward;
+            if (episode > 0) {
+                let rate = (successfulEpisodes / episode) * 100;
+                document.getElementById('successRate').innerText = `${Math.round(rate)}%`;
+            }
+        }
+        
+        function drawMaze() {
+            for (let i = 0; i < mazeSize; i++) {
+                for (let j = 0; j < mazeSize; j++) {
+                    if (maze[i][j] === 1) {
+                        ctx.fillStyle = '#2c3e50';
+                    } else if (maze[i][j] === 2) {
+                        ctx.fillStyle = '#27ae60';
+                    } else if (maze[i][j] === 3) {
+                        ctx.fillStyle = '#e74c3c';
+                    } else {
+                        ctx.fillStyle = '#ecf0f1';
+                    }
+                    
+                    ctx.fillRect(j * cellSize, i * cellSize, cellSize - 1, cellSize - 1);
+                    
+                    if (agentPos[0] === i && agentPos[1] === j) {
+                        ctx.fillStyle = '#3498db';
+                        ctx.fillRect(j * cellSize, i * cellSize, cellSize - 1, cellSize - 1);
+                        ctx.fillStyle = 'white';
+                        ctx.fillRect(j * cellSize + cellSize/3, i * cellSize + cellSize/3, cellSize/6, cellSize/6);
+                        ctx.fillRect(j * cellSize + 2*cellSize/3, i * cellSize + cellSize/3, cellSize/6, cellSize/6);
+                        ctx.fillStyle = '#2c3e50';
+                        ctx.fillRect(j * cellSize + cellSize/3, i * cellSize + 2*cellSize/3, cellSize/3, cellSize/6);
+                    }
+                }
+            }
+        }
+        
+        init();
+        
+        document.getElementById('trainBtn').addEventListener('click', startTraining);
+        document.getElementById('testBtn').addEventListener('click', startTest);
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            stopTraining();
+            resetEpisode();
+            drawMaze();
+        });
+        document.getElementById('stopBtn').addEventListener('click', stopTraining);
+        
+        setInterval(updateStats, 100);
+    </script>
+</body>
+</html>
